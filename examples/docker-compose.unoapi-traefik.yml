@@ -1,125 +1,173 @@
-version: "3.9"
+name: unoapi
 
-name: viperconnect
+x-base: &base
+  image: ghcr.io/viperteccorporation/viperconnect:latest
+  restart: always
+  networks:
+    - unoapi
+  depends_on:
+    unoapi-redis:
+      condition: service_healthy
+    unoapi-rabbitmq:
+      condition: service_healthy
 
-# ViperConnect + Redis + RabbitMQ atras de Traefik.
-# Requer uma network externa ja conectada ao Traefik, aqui chamada traefik-public.
+x-base-environment: &base-environment
+  UNOAPI_SERVER_NAME: "server_1"
+  WHATSAPP_ENGINE: "zapo"
+
+  HTTP_PROTOCOL: "https"
+  BASE_URL: "https://unoapi.seudominio.com.br"
+  UNOAPI_AUTH_TOKEN: "GERE_UM_TOKEN_LONGO_E_ALEATORIO"
+
+  AMQP_URL: "amqp://viperconnect:TROQUE_A_SENHA@unoapi-rabbitmq:5672"
+  REDIS_URL: "redis://:TROQUE_A_SENHA@unoapi-redis:6379"
+
+  WEBHOOK_URL: "https://chatwoot.seudominio.com.br/webhooks/whatsapp"
+  WEBHOOK_TOKEN: "TROQUE_O_TOKEN"
+  WEBHOOK_HEADER: "Authorization"
+
+  STORAGE_BUCKET_NAME: "unoapi"
+  STORAGE_ACCESS_KEY_ID: "TROQUE_A_CHAVE"
+  STORAGE_SECRET_ACCESS_KEY: "TROQUE_O_SEGREDO"
+  STORAGE_REGION: "auto"
+  STORAGE_ENDPOINT: "https://SEU-ENDPOINT-S3"
+  STORAGE_FORCE_PATH_STYLE: "true"
+  STORAGE_TIMEOUT_MS: "1200000"
+
+  LOG_LEVEL: "info"
+  UNO_LOG_LEVEL: "info"
+
+  IGNORE_GROUP_MESSAGES: "true"
+  IGNORE_BROADCAST_STATUSES: "true"
+  IGNORE_OWN_MESSAGES: "false"
+  IGNORE_STATUS_MESSAGE: "true"
+  IGNORE_YOURSELF_MESSAGES: "false"
+  IGNORE_HISTORY_MESSAGES: "true"
+  IGNORE_BROADCAST_MESSAGES: "true"
+  COMPOSING_MESSAGE: "true"
+
+  REJECT_CALLS: "Nao consigo atender ligacoes"
+  REJECT_CALLS_WEBHOOK: "Tentou ligar no WhatsApp"
+  SEND_CONNECTION_STATUS: "true"
+  AUTO_CONNECT: "true"
+  CLEAN_CONFIG_ON_DISCONNECT: "true"
+  UNOAPI_RETRY_REQUEST_DELAY_MS: "10000"
+  CONSUMER_TIMEOUT_MS: "450000"
+  HISTORY_MAX_AGE_DAYS: "7"
+
+  STATUS_RECIPIENT_RETENTION_SEC: "2592000"
+  CONTACT_INFO_TTL_SEC: "2592000"
+  ZAPO_REDIS_MESSAGES_TTL_MS: "2592000000"
+  ZAPO_REDIS_THREADS_TTL_MS: "2592000000"
+  ZAPO_REDIS_CONTACTS_TTL_MS: "2592000000"
+  ZAPO_REDIS_PRIVACY_TOKEN_TTL_MS: "2592000000"
+  ZAPO_REDIS_SESSION_CRYPTO_TTL_MS: "7776000000"
+  ZAPO_REDIS_KEY_PREFIX: "unoapi-zapo:"
+  ZAPO_REDIS_MAINTENANCE_INTERVAL_MS: "3600000"
+  ZAPO_SESSION_LEASE_TTL_MS: "60000"
+  ZAPO_SESSION_LEASE_RENEW_MS: "20000"
 
 services:
   unoapi:
-    image: ghcr.io/viperteccorporation/viperconnect:3.0.67
+    <<: *base
     container_name: unoapi
-    restart: always
-    entrypoint: ["yarn", "cloud"]
-    depends_on:
-      - unoapi-redis
-      - unoapi-rabbitmq
     networks:
       - unoapi
       - traefik-public
     environment:
-      SIGNAL_CACHE_SAFE_MODE: "false"
-
-      HTTP_PROTOCOL: "https"
-      BASE_URL: "https://unoapi.seudominio.com.br"
-
-      UNOAPI_AUTH_TOKEN: "SUA_TOKEN_AQUI"
-
-      EMBEDDED_SIGNUP_APP_ID: "SEU_APP_ID"
-      EMBEDDED_SIGNUP_APP_SECRET: "SEU_APP_SECRET"
-      EMBEDDED_SIGNUP_REDIRECT_URI: "https://unoapi.seudominio.com.br/embedded-callback.html"
-      EMBEDDED_SIGNUP_GRAPH_VERSION: "v24.0"
-
-      # Integracao Chatwoot (se usar)
-      WEBHOOK_URL: "https://chatwoot.seudominio.com.br/webhooks/whatsapp"
-      WEBHOOK_TOKEN: "SEU_WEBHOOK_TOKEN"
-      WEBHOOK_HEADER: "Authorization"
-
-      AMQP_URL: "amqp://user:senha@unoapi-rabbitmq:5672"
-      REDIS_URL: "redis://:SUA_SENHA_REDIS@unoapi-redis:6379"
-
-      STORAGE_BUCKET_NAME: "unoapi"
-      STORAGE_ACCESS_KEY_ID: "SEU_ACCESS_KEY"
-      STORAGE_SECRET_ACCESS_KEY: "SEU_SECRET_KEY"
-      STORAGE_REGION: "auto"
-      STORAGE_ENDPOINT: "https://SEU-ENDPOINT.r2.cloudflarestorage.com"
-      STORAGE_FORCE_PATH_STYLE: "true"
-      STORAGE_TIMEOUT_MS: "1200000"
-
-      LOG_LEVEL: "info"
-      UNO_LOG_LEVEL: "info"
-
-      IGNORE_GROUP_MESSAGES: "true"
-      IGNORE_BROADCAST_STATUSES: "true"
-      IGNORE_OWN_MESSAGES: "false"
-      IGNORE_STATUS_MESSAGE: "true"
-      IGNORE_YOURSELF_MESSAGES: "false"
-      IGNORE_HISTORY_MESSAGES: "true"
-      IGNORE_BROADCAST_MESSAGES: "true"
-      COMPOSING_MESSAGE: "true"
-
-      REJECT_CALLS: "Nao consigo atender ligacoes"
-      REJECT_CALLS_WEBHOOK: "Tentou ligar no whatsapp"
-      SEND_CONNECTION_STATUS: "true"
-      AUTO_CONNECT: "true"
-      CLEAN_CONFIG_ON_DISCONNECT: "true"
-
-      UNOAPI_RETRY_REQUEST_DELAY_MS: "10000"
-      UNOAPI_DELAY_AFTER_FIRST_MESSAGE_MS: "10"
-      UNOAPI_DELAY_BETWEEN_MESSAGES_MS: "5"
-      CONSUMER_TIMEOUT_MS: "450000"
-
-      CONFIG_SESSION_PHONE_CLIENT: "Unoapi"
-      CONFIG_SESSION_PHONE_NAME: "Chrome"
-
-      LID_RESOLVER_ENABLED: "true"
-      HISTORY_MAX_AGE_DAYS: "7"
-
-      UNOAPI_NATIVE_FLOW_BUTTONS: "true"
-      BAILEYS_DEBUG_RAW_MESSAGES: "0"
-      BAILEYS_ENABLE_LIST_REPORTING: "1"
-      UNOAPI_DEBUG_BAILEYS_LIST_DUMP: "1"
-
+      <<: *base-environment
+      UNOAPI_PROCESS_ROLE: "web"
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik-public"
-
       - "traefik.http.routers.unoapi.rule=Host(`unoapi.seudominio.com.br`)"
       - "traefik.http.routers.unoapi.entrypoints=websecure"
       - "traefik.http.routers.unoapi.tls=true"
       - "traefik.http.routers.unoapi.tls.certresolver=letsencrypt"
-
       - "traefik.http.services.unoapi.loadbalancer.server.port=9876"
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1536M
+
+  unoapi-broker:
+    <<: *base
+    container_name: unoapi-broker
+    environment:
+      <<: *base-environment
+      UNOAPI_PROCESS_ROLE: "broker"
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1024M
+
+  unoapi-worker-zapo:
+    <<: *base
+    container_name: unoapi-worker-zapo
+    environment:
+      <<: *base-environment
+      UNOAPI_PROCESS_ROLE: "worker"
+      UNOAPI_WORKER_ENGINE: "zapo"
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2048M
 
   unoapi-rabbitmq:
     image: rabbitmq:4.2.2-management-alpine
     container_name: unoapi-rabbitmq
+    hostname: unoapi-rabbitmq
     restart: always
     networks:
       - unoapi
     environment:
-      RABBITMQ_DEFAULT_USER: "user"
-      RABBITMQ_DEFAULT_PASS: "senha"
+      RABBITMQ_DEFAULT_USER: "viperconnect"
+      RABBITMQ_DEFAULT_PASS: "TROQUE_A_SENHA"
     volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 748m
+    mem_reservation: 128m
+    cpus: 1.75
 
   unoapi-redis:
     image: valkey/valkey:9-alpine3.23
     container_name: unoapi-redis
-    restart: always
+    restart: unless-stopped
     networks:
       - unoapi
     command: >
       valkey-server
       --appendonly yes
-      --requirepass "SUA_SENHA_REDIS"
+      --appendfsync everysec
+      --save 900 1
+      --save 300 10
+      --save 60 10000
+      --requirepass "TROQUE_A_SENHA"
       --protected-mode no
     volumes:
-      - redis_data:/data
+      - redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli -a 'TROQUE_A_SENHA' ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 8048M
 
 volumes:
-  rabbitmq_data:
-  redis_data:
+  rabbitmq:
+  redis:
 
 networks:
   unoapi:
